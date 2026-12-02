@@ -1,36 +1,52 @@
 pipeline {
     agent any
 
+   
     stages {
 
-        stage('Checkout') {
+        stage('Git Checkout') {
             steps {
-                echo 'Checking out source code'
+                echo 'Fetching code from GitHub'
+                checkout scm
             }
         }
 
-        stage('Compile') {
+        stage('Maven Validation') {
             steps {
-                echo 'Compiling Java program'
-                bat 'javac HelloWorld.java'
+                bat 'mvn validate'
             }
         }
 
-        stage('Run') {
+        stage('Build and Test') {
             steps {
-                echo 'Executing Java program'
-                bat 'java HelloWorld'
+                bat 'mvn clean package'
+            }
+            post {
+                always {
+                    junit allowEmptyResults: true,
+                          testResults: '**/target/surefire-reports/*.xml'
+                }
+            }
+        }
+
+        stage('SonarQube Analysis') {
+            steps {
+                echo 'Running SonarQube Analysis'
+
+                withSonarQubeEnv('SonarQube-Local') {
+                    bat 'mvn sonar:sonar -Dsonar.projectKey=Jenkins-Calculator'
+                }
             }
         }
     }
 
     post {
         success {
-            echo 'Build Successful!'
+            echo 'Build and SonarQube Analysis Successful!'
         }
 
         failure {
-            echo 'Build Failed!'
+            echo 'Build Failed. Check Console Output.'
         }
     }
 }
